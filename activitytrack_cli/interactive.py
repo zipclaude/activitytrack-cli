@@ -93,8 +93,10 @@ def _entry(app, out, e):
     if i < len(actions):
         _act(app, out, e, actions[i])
     elif i == len(actions):
-        text = ask(out, _("Descrizione"), e.get("activity") or "")
-        if text is not None:
+        shown = e.get("activity") or ""
+        text = ask(out, _("Descrizione"), shown)
+        # left as it was: not written over what another device changed meanwhile
+        if text is not None and text != shown:
             work.edit(e["uid"], activity=text)
     else:
         client = _pick_client(app, out, e.get("clientUid"))

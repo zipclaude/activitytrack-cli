@@ -96,6 +96,7 @@
  "Fermi l'attività": "Tätigkeit stoppen",
  "Termina l'attività ed aggiungi il viaggio di ritorno": "Tätigkeit beenden und die Rückfahrt hinzufügen",
  "Annullato.": "Abgebrochen.",
+ "Serve una conferma e non c'è un terminale: aggiungi --yes.": "Eine Bestätigung ist nötig und es gibt kein Terminal: füge --yes hinzu.",
  "Riaprire «%s»?": "«%s» wieder öffnen?",
  "Assenza registrata:": "Abwesenheit erfasst:",
  "Ripristinata:": "Wiederhergestellt:",

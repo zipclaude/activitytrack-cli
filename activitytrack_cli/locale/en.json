@@ -96,6 +96,7 @@
  "Fermi l'attività": "Stop the activity",
  "Termina l'attività ed aggiungi il viaggio di ritorno": "End the activity and add the return trip",
  "Annullato.": "Cancelled.",
+ "Serve una conferma e non c'è un terminale: aggiungi --yes.": "A confirmation is needed and there is no terminal: add --yes.",
  "Riaprire «%s»?": "Reopen «%s»?",
  "Assenza registrata:": "Absence recorded:",
  "Ripristinata:": "Restored:",

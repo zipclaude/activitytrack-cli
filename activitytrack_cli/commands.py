@@ -218,12 +218,22 @@ def _stop(app, args, out, uid, at, exact):
         work.stop(uid, at, exact, return_trip=choice == "both")
 
 
+def _confirmed(args, out, question):
+    """The answer to the question of a command, unless --yes or --json; with nobody to answer, an error."""
+    if args.yes or args.json:
+        return True
+    answer = confirm(out, question, at_end=None)
+    if answer is None:
+        # the end of the prompt's line
+        out.line()
+        raise CliError(_("Serve una conferma e non c'è un terminale: aggiungi --yes."))
+    return answer
+
+
 def reopen(app, args, out):
     e = app.find("entry", args.id)
-    if not args.yes and _interactive(args):
-        label = " ".join(app.label(e).split())
-        if not confirm(out, _("Riaprire «%s»?") % label):
-            return 0
+    if not _confirmed(args, out, _("Riaprire «%s»?") % " ".join(app.label(e).split())):
+        return 0
     app.work.reopen(e["uid"], TRAVEL if args.travel else WORK, _at(args), bool(args.at))
     info = app.entry_info(app.work.entry(e["uid"]))
     _emit(args, out, info, lambda: show_entry(app, out, info))
@@ -251,10 +261,9 @@ def edit(app, args, out):
 
 def delete(app, args, out):
     e = app.find("entry", args.id)
-    if not args.yes and not args.json:
-        label = " ".join(app.work.label(e).split())
-        if not confirm(out, _("Eliminare «%s»? Si elimina anche sugli altri dispositivi.") % label):
-            return 0
+    label = " ".join(app.work.label(e).split())
+    if not _confirmed(args, out, _("Eliminare «%s»? Si elimina anche sugli altri dispositivi.") % label):
+        return 0
     app.work.delete(e["uid"])
     _emit(args, out, {"deleted": e["uid"]}, lambda: out.line(_("Eliminata.")))
 
@@ -307,28 +316,20 @@ def list_(app, args, out):
     home(app, args, out)
 
 
-def _todo_kwargs(app, args, existing=None):
-    t = existing or {}
-    kw = dict(company=args.company if args.company is not None else t.get("companyUid"),
-              client=args.client if args.client is not None else t.get("clientUid"),
-              role=t.get("roleUid"), locality=t.get("locality") or "", tags=t.get("tags") or (),
-              notes=args.notes if args.notes is not None else (t.get("notes") or ""),
-              refs=("\n".join(r.strip() for r in args.refs.split(",")) if args.refs is not None else None),
-              priority=args.priority if args.priority is not None else (t.get("priority") or 0))
+def _todo_kwargs(args):
+    """The details given; the others stay as they are (Work.save_todo)."""
+    kw = {k: getattr(args, k) for k in ("company", "client", "notes", "priority") if getattr(args, k) is not None}
+    if args.refs is not None:
+        kw["refs"] = "\n".join(r.strip() for r in args.refs.split(","))
     if args.due is not None:
         parts = args.due.split() or [""]
         kw["due_date"] = parse_day(parts[0])
         kw["due_min"] = parse_minute(parts[1]) if len(parts) > 1 else None
-    elif t.get("dueDate"):
-        kw["due_date"], kw["due_min"] = parse_day(t["dueDate"]), t.get("dueTimeMin")
     if args.plan is not None:
         parts = args.plan.split() or [""]
         kw["plan_date"] = parse_day(parts[0])
         kw["plan_min"] = parse_minute(parts[1]) if len(parts) > 1 else None
         kw["duration_min"] = _minutes(parts[2]) if len(parts) > 2 else None
-    elif t.get("planDate"):
-        kw["plan_date"] = parse_day(t["planDate"])
-        kw["plan_min"], kw["duration_min"] = t.get("planStartMin"), t.get("durationMin")
     return kw
 
 
@@ -345,10 +346,12 @@ def todo(app, args, out):
         # "activitytrack todo" alone: every open to-do
         return home(app, args if hasattr(args, "period") else _defaults(args), out, todos_only=True)
     if sub == "add":
-        uid = work.save_todo(None, " ".join(args.title), **_todo_kwargs(app, args))
+        uid = work.save_todo(None, " ".join(args.title), **_todo_kwargs(args))
     elif sub == "edit":
-        t = app.find("entry", args.id)
-        uid = work.save_todo(t["uid"], args.title or t.get("activity"), **_todo_kwargs(app, args, t))
+        kw = _todo_kwargs(args)
+        if args.title:
+            kw["activity"] = args.title
+        uid = work.save_todo(app.find("entry", args.id)["uid"], **kw)
     else:
         t = app.find("entry", args.id)
         uid = t["uid"]

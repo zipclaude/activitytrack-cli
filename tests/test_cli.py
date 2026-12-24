@@ -163,6 +163,35 @@ class CliTest(unittest.TestCase):
         self.json("todo", "done", u["id"])
         self.assertEqual(self.json("todo", "list"), [])
 
+    # activitytrack/activitytrack#199
+
+    def test_a_question_nobody_can_answer_is_an_error(self):
+        a = self.json("start", "Rete", "-c", "Uno")
+        self.json("stop", a["id"])
+        for command, running in (("delete", []), ("reopen", [a["uid"]])):
+            with mock.patch("sys.stdin", io.StringIO("")):
+                code, _out, err = self.run_cli(command, a["id"])
+            self.assertEqual(code, 1)
+            self.assertIn("--yes", err)
+            # not done
+            self.assertEqual(self.json("list", "--period", "all", "--show", "done")[0]["items"][0]["uid"], a["uid"])
+            # an answer that comes through a pipe is one
+            with mock.patch("sys.stdin", io.StringIO("s\n")):
+                self.assertEqual(self.run_cli(command, a["id"])[0], 0)
+            self.assertEqual(self.json("list", "--period", "all", "--show", "done"), [])
+            self.assertEqual([r["uid"] for r in self.json("status")["running"]], running)
+            if command == "delete":
+                self.json("restore", a["id"])
+
+    def test_editing_a_to_do_sends_only_what_is_given(self):
+        t = self.json("todo", "add", "Rack", "-c", "Hotel", "--plan", "domani 9:30 45", "--notes", "nota")
+        given = []
+        from activitytrack.work import Work
+        with mock.patch.object(Work, "save_todo", lambda _w, uid, **kw: given.append(kw) or uid):
+            self.json("todo", "edit", t["id"], "--priority", "4")
+            self.json("todo", "edit", t["id"], "--title", "Rack 2", "--notes", "")
+        self.assertEqual(given, [{"priority": 4}, {"activity": "Rack 2", "notes": ""}])
+
     # ---- updates from the paired server ----
 
     def server_announces(self, version="9.9.9", beta=None, key="signer", component="cli-tar"):
@@ -372,6 +401,24 @@ class InteractiveTest(unittest.TestCase):
         # the end left empty
         entries, err = self.session("1", "3", "Rete", "1", "Uno", "", "9:00", "")
         self.assertEqual((entries, err), ([], ""))
+
+    def test_a_description_left_as_it_was_is_not_written(self):
+        """activitytrack/activitytrack#199: it would undo what another device changed meanwhile."""
+        from activitytrack.app import App
+        from activitytrack.work import StartRequest, Work
+        from activitytrack_cli import interactive
+        from activitytrack_cli.term import Out
+        app = App(self.dir.name)
+        try:
+            uid = app.work.start(StartRequest(activity="Rete", client="Uno"))
+            for typed, changes in (("", 0), ("Altro", 1)):
+                with mock.patch.object(interactive, "choose", side_effect=lambda _o, _t, labels: len(labels) - 2), \
+                        mock.patch("builtins.input", return_value=typed), \
+                        mock.patch.object(Work, "edit") as edit:
+                    interactive._entry(app, Out(io.StringIO(), colour=False), app.work.entry(uid))
+                self.assertEqual(edit.call_count, changes)
+        finally:
+            app.session.store.close()
 
     def test_a_wrong_time_is_an_error_not_the_end_of_the_session(self):
         entries, err = self.session("1", "3", "Rete", "1", "Uno", "", "ciao", "10:00")

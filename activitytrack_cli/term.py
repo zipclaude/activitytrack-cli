@@ -110,13 +110,14 @@ def ask(out, label, default=""):
     return answer or default
 
 
-def confirm(out, question, default=False):
+def confirm(out, question, default=False, at_end=False):
+    """A question with yes or no; [at_end]: the answer at the end of input (nobody to ask)."""
     yes, no = _("s"), _("n")
     hint = f"{yes.upper()}/{no}" if default else f"{yes}/{no.upper()}"
     try:
         answer = input(f"{question} [{hint}] ").strip().lower()
     except EOFError:
-        return False
+        return at_end
     if not answer:
         return default
     return answer[0] in (yes, "y")
