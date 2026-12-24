@@ -4,14 +4,14 @@ What changes in behaviour, compatibility and features, release by release. Bug f
 listed one by one (read `git log` or the issues); security fixes are, under "Security", with
 their issue.
 
-## 1.0.0 (pre-release: alfa-1, alfa-2, beta-1, beta-2, beta-3, rc-1)
+## 1.0.0 (pre-release: alfa-1, alfa-2, beta-1, beta-2, beta-3, rc-1, rc-2)
 
 The 1.0.0 release is in pre-release. This list is cumulative: it grows with each pre-release
 and is final at the release.
 
 ### Compatibility
 
-- Needs the library `python3-activitytrack` 1.0.0~rc-1 or later, and so a server on 1.0
+- Needs the library `python3-activitytrack` 1.0.0~rc-2 or later, and so a server on 1.0
   (sync wire schema 4, 3 before beta-2): with an older server the command says to update the server, and with
   an older app or PC it says to update.
 - The data migrate by themselves to the activity model when the store is first opened; the
@@ -44,6 +44,8 @@ and is final at the release.
 - `pause` with nothing being worked acts on the only activity running, suspended, and
   restarts it at work, as the key `p` of the terminal interface.
 - Licences: every source file carries its licence header, and the Windows zip carries the licences of what the executable bundles.
+- Without a terminal `delete` and `reopen` need `--yes`, else they are an error; an answer through a pipe counts.
+- `todo edit` writes only what is given: the rest keeps its latest value.
 
 Various bug fixes.
 
